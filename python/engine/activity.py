@@ -46,27 +46,38 @@ def compute_activity_samples(
     roi_mask: np.ndarray,
     sample_interval: float = 0.2,
     long_interval: float = 1.0,
+    max_width: int = 480,
+    progress_callback=None,
 ) -> list[tuple[float, float]]:
     capture = cv2.VideoCapture(video_path)
     if not capture.isOpened():
         return []
 
     fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
+    frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     frame_step = max(1, int(round(fps * sample_interval)))
     long_steps = max(1, int(round(long_interval / sample_interval)))
+    total_samples = max(1, frame_count // frame_step) if frame_count > 0 else None
     sampled_frames: list[np.ndarray] = []
     times: list[float] = []
     scores: list[float] = []
     frame_index = 0
 
+    if progress_callback:
+        progress_callback("scan", "Scanning visual activity", 0, total_samples, 25.0)
+
     while True:
-        ok, frame = capture.read()
+        ok = capture.grab()
         if not ok:
             break
         if frame_index % frame_step != 0:
             frame_index += 1
             continue
 
+        ok, frame = capture.retrieve()
+        if not ok:
+            break
+        frame = _resize_frame(frame, max_width)
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32)
         mask = _resize_mask(roi_mask, gray.shape)
         time = frame_index / fps
@@ -79,9 +90,14 @@ def compute_activity_samples(
             times.append(time)
 
         sampled_frames.append(gray)
+        if progress_callback and total_samples and len(sampled_frames) % 100 == 0:
+            percent = 25.0 + min(65.0, (len(sampled_frames) / total_samples) * 65.0)
+            progress_callback("scan", "Scanning visual activity", len(sampled_frames), total_samples, percent)
         frame_index += 1
 
     capture.release()
+    if progress_callback:
+        progress_callback("scan", "Scanning visual activity", len(sampled_frames), total_samples, 90.0)
 
     smoothed = median_smooth(scores, window_size=5)
     return [(round(time, 2), score) for time, score in zip(times, smoothed, strict=False)]
@@ -94,6 +110,14 @@ def _resize_mask(mask: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     else:
         resized = cv2.resize(mask.astype(np.float32), (width, height), interpolation=cv2.INTER_LINEAR)
     return np.maximum(resized.astype(np.float32), 1e-6)
+
+
+def _resize_frame(frame: np.ndarray, max_width: int) -> np.ndarray:
+    if max_width <= 0 or frame.shape[1] <= max_width:
+        return frame
+    scale = max_width / frame.shape[1]
+    height = max(1, int(round(frame.shape[0] * scale)))
+    return cv2.resize(frame, (max_width, height), interpolation=cv2.INTER_AREA)
 
 
 def _weighted_frame_diff(current: np.ndarray, previous: np.ndarray, mask: np.ndarray) -> float:

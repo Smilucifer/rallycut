@@ -20,6 +20,8 @@ signals:
     void exportRequested(const QString& outputDir);
 
 private:
+    void updateRunningText();
+
     QLabel* primaryLabel_ = nullptr;
     QLabel* secondaryLabel_ = nullptr;
     QLabel* exportStatusLabel_ = nullptr;
@@ -31,4 +33,5 @@ private:
     QTimer* elapsedTimer_ = nullptr;
     QElapsedTimer analysisTimer_;
     qint64 frozenSecs_ = 0;
+    std::optional<badminton::AnalysisProgress> currentProgress_;
 };

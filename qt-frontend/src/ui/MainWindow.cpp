@@ -594,11 +594,7 @@ MainWindow::MainWindow(QWidget* parent)
     setPalette(palette);
 
     connect(controller_, &AppController::sessionChanged, this, &MainWindow::syncFromController);
-    connect(controller_, &AppController::videoLibraryChanged, this, [this]() {
-        if (videoLibraryPanel_) {
-            videoLibraryPanel_->bindSession(controller_->session());
-        }
-    });
+    connect(controller_, &AppController::videoLibraryChanged, this, &MainWindow::syncFromController);
     connect(videoLibraryPanel_, &VideoLibraryPanel::selectVideoRequested, controller_, &AppController::selectVideo);
     connect(videoLibraryPanel_, &VideoLibraryPanel::videoImportRequested, controller_, &AppController::addVideo);
     connect(videoLibraryPanel_, &VideoLibraryPanel::videoSwitchRequested, controller_, &AppController::switchVideo);

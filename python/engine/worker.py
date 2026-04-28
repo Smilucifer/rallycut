@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import queue
 import sys
+import threading
 from pathlib import Path
 from typing import Iterator
 
@@ -27,8 +29,8 @@ def run_analysis_session(session_id: str, video_path: str) -> Iterator[dict]:
         return
 
     try:
-        yield progress_event(session_id, "scan", "Scanning video for candidate windows", 1, 3, 33.0)
-        windows = detect_candidate_windows(video_path)
+        yield progress_event(session_id, "scan", "Preparing visual analysis", 0, 100, 0.0)
+        windows = yield from _detect_windows_with_progress(session_id, video_path)
     except Exception as exc:  # noqa: BLE001
         yield analysis_failed_event(session_id, f"Scan failed: {exc}")
         return
@@ -61,6 +63,39 @@ def run_analysis_session(session_id: str, video_path: str) -> Iterator[dict]:
         )
 
     yield analysis_completed_event(session_id, total)
+
+
+def _detect_windows_with_progress(session_id: str, video_path: str) -> Iterator[dict]:
+    events: queue.Queue[tuple[str, object]] = queue.Queue()
+
+    def progress_callback(
+        stage: str,
+        message: str,
+        current: int | None,
+        total: int | None,
+        percent: float | None,
+    ) -> None:
+        events.put(("progress", progress_event(session_id, stage, message, current, total, percent)))
+
+    def run_detection() -> None:
+        try:
+            windows = detect_candidate_windows(video_path, progress_callback=progress_callback)
+            events.put(("done", windows))
+        except Exception as exc:  # noqa: BLE001
+            events.put(("error", exc))
+
+    thread = threading.Thread(target=run_detection, daemon=True)
+    thread.start()
+
+    while True:
+        kind, payload = events.get()
+        if kind == "progress":
+            yield payload
+            continue
+        thread.join()
+        if kind == "error":
+            raise payload  # type: ignore[misc]
+        return payload  # type: ignore[misc]
 
 
 def main(argv: list[str] | None = None) -> int:

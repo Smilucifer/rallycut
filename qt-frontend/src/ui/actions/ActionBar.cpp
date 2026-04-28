@@ -8,6 +8,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace {
 
 QLabel* makeLabel(QWidget* parent, const QString& text, const QString& objectName = {}) {
@@ -43,6 +45,12 @@ QString analysisStatusText(badminton::AnalysisStatus status) {
     default:
         return QString::fromUtf8("未开始");
     }
+}
+
+QString formatDuration(qint64 seconds) {
+    return QString::fromUtf8("%1:%2")
+        .arg(seconds / 60, 2, 10, QLatin1Char('0'))
+        .arg(seconds % 60, 2, 10, QLatin1Char('0'));
 }
 
 }  // namespace
@@ -131,10 +139,7 @@ ActionBar::ActionBar(QWidget* parent)
     elapsedTimer_ = new QTimer(this);
     elapsedTimer_->setInterval(1000);
     connect(elapsedTimer_, &QTimer::timeout, this, [this]() {
-        const qint64 sec = analysisTimer_.elapsed() / 1000;
-        primaryLabel_->setText(QString::fromUtf8("原视频模式 · 识别中 %1:%2")
-            .arg(sec / 60, 2, 10, QLatin1Char('0'))
-            .arg(sec % 60, 2, 10, QLatin1Char('0')));
+        updateRunningText();
     });
 
     layout->addWidget(left, 1);
@@ -145,6 +150,7 @@ ActionBar::ActionBar(QWidget* parent)
 
 void ActionBar::bindSession(const badminton::SessionData& session) {
     primaryLabel_->setText(QString::fromUtf8("原视频模式 · %1").arg(analysisStatusText(session.analysisStatus)));
+    currentProgress_ = session.progress;
 
     if (session.videoName.has_value()) {
         secondaryLabel_->setText(QString::fromStdString(*session.videoName));
@@ -159,6 +165,7 @@ void ActionBar::bindSession(const badminton::SessionData& session) {
             frozenSecs_ = 0;
             elapsedTimer_->start();
         }
+        updateRunningText();
         break;
     case badminton::AnalysisStatus::Completed:
     case badminton::AnalysisStatus::Failed:
@@ -177,19 +184,13 @@ void ActionBar::bindSession(const badminton::SessionData& session) {
     }
 
     if (session.analysisStatus == badminton::AnalysisStatus::Running) {
-        // Timer timeout handles text updates
+        updateRunningText();
     } else if (session.analysisStatus == badminton::AnalysisStatus::Completed) {
-        primaryLabel_->setText(QString::fromUtf8("原视频模式 · 识别完成 %1:%2")
-            .arg(frozenSecs_ / 60, 2, 10, QLatin1Char('0'))
-            .arg(frozenSecs_ % 60, 2, 10, QLatin1Char('0')));
+        primaryLabel_->setText(QString::fromUtf8("原视频模式 · 识别完成 %1").arg(formatDuration(frozenSecs_)));
     } else if (session.analysisStatus == badminton::AnalysisStatus::Failed) {
-        primaryLabel_->setText(QString::fromUtf8("原视频模式 · 识别失败 %1:%2")
-            .arg(frozenSecs_ / 60, 2, 10, QLatin1Char('0'))
-            .arg(frozenSecs_ % 60, 2, 10, QLatin1Char('0')));
+        primaryLabel_->setText(QString::fromUtf8("原视频模式 · 识别失败 %1").arg(formatDuration(frozenSecs_)));
     } else if (session.analysisStatus == badminton::AnalysisStatus::Stopped) {
-        primaryLabel_->setText(QString::fromUtf8("原视频模式 · 已停止 %1:%2")
-            .arg(frozenSecs_ / 60, 2, 10, QLatin1Char('0'))
-            .arg(frozenSecs_ % 60, 2, 10, QLatin1Char('0')));
+        primaryLabel_->setText(QString::fromUtf8("原视频模式 · 已停止 %1").arg(formatDuration(frozenSecs_)));
     } else {
         primaryLabel_->setText(QString::fromUtf8("原视频模式 · %1").arg(analysisStatusText(session.analysisStatus)));
     }
@@ -224,4 +225,30 @@ void ActionBar::bindSession(const badminton::SessionData& session) {
         errorLabel_->clear();
         errorLabel_->setVisible(false);
     }
+}
+
+void ActionBar::updateRunningText() {
+    const qint64 elapsedSec = analysisTimer_.isValid() ? analysisTimer_.elapsed() / 1000 : 0;
+    QString detail = QString::fromUtf8("已用 %1").arg(formatDuration(elapsedSec));
+
+    if (currentProgress_.has_value()) {
+        const auto& progress = *currentProgress_;
+        if (progress.percent.has_value()) {
+            const double percent = std::max(0.0f, std::min(100.0f, *progress.percent));
+            detail += QString::fromUtf8(" · %1%").arg(percent, 0, 'f', 0);
+            if (percent > 0.1 && percent < 99.9) {
+                const auto estimatedTotal = static_cast<qint64>(elapsedSec / (percent / 100.0));
+                const auto remaining = std::max<qint64>(0, estimatedTotal - elapsedSec);
+                detail += QString::fromUtf8(" · 预计剩余 %1").arg(formatDuration(remaining));
+            }
+        }
+        if (!progress.message.empty()) {
+            detail += QString::fromUtf8(" · %1").arg(QString::fromStdString(progress.message));
+        }
+    } else {
+        detail += QString::fromUtf8(" · 正在准备");
+    }
+
+    primaryLabel_->setText(QString::fromUtf8("原视频模式 · 识别中"));
+    secondaryLabel_->setText(detail);
 }

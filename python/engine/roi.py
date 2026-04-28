@@ -9,6 +9,8 @@ def build_soft_roi(
     sample_interval: float = 1.0,
     max_samples: int = 180,
     block_size: int = 16,
+    max_width: int = 480,
+    progress_callback=None,
 ) -> np.ndarray:
     capture = cv2.VideoCapture(video_path)
     if not capture.isOpened():
@@ -21,14 +23,21 @@ def build_soft_roi(
     sample_count = 0
     frame_index = 0
 
+    if progress_callback:
+        progress_callback("roi", "Building motion heatmap", 0, max_samples, 5.0)
+
     while sample_count < max_samples:
-        ok, frame = capture.read()
+        ok = capture.grab()
         if not ok:
             break
         if frame_index % frame_step != 0:
             frame_index += 1
             continue
 
+        ok, frame = capture.retrieve()
+        if not ok:
+            break
+        frame = _resize_frame(frame, max_width)
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         if previous is not None:
             diff = cv2.absdiff(gray, previous).astype(np.float32)
@@ -36,6 +45,9 @@ def build_soft_roi(
             heatmap = block_map if heatmap is None else heatmap + block_map
         previous = gray
         sample_count += 1
+        if progress_callback and (sample_count == 1 or sample_count % 20 == 0):
+            percent = 5.0 + min(20.0, (sample_count / max_samples) * 20.0)
+            progress_callback("roi", "Building motion heatmap", sample_count, max_samples, percent)
         frame_index += 1
 
     capture.release()
@@ -43,6 +55,14 @@ def build_soft_roi(
     if heatmap is None:
         return np.ones((1, 1), dtype=np.float32)
     return _soft_mask_from_heatmap(heatmap)
+
+
+def _resize_frame(frame: np.ndarray, max_width: int) -> np.ndarray:
+    if max_width <= 0 or frame.shape[1] <= max_width:
+        return frame
+    scale = max_width / frame.shape[1]
+    height = max(1, int(round(frame.shape[0] * scale)))
+    return cv2.resize(frame, (max_width, height), interpolation=cv2.INTER_AREA)
 
 
 def _block_average(frame: np.ndarray, block_size: int) -> np.ndarray:
