@@ -6,7 +6,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets Multimedia MultimediaWidgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets Multimedia MultimediaWidgets Test)
 
 add_executable(RallyCut
     src/main.cpp
@@ -44,4 +44,27 @@ add_custom_command(TARGET RallyCut POST_BUILD
 
 if (MSVC)
     target_compile_options(RallyCut PRIVATE /utf-8)
+endif()
+
+if(BUILD_TESTS)
+    enable_testing()
+    add_executable(test_timeline_slider
+        tests/test_timeline_slider.cpp
+        src/ui/preview/TimelineSlider.cpp
+    )
+    target_include_directories(test_timeline_slider
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/ui
+    )
+    target_link_libraries(test_timeline_slider
+        PRIVATE
+            Qt6::Core
+            Qt6::Widgets
+            Qt6::Test
+    )
+    if (MSVC)
+        target_compile_options(test_timeline_slider PRIVATE /utf-8)
+    endif()
+    add_test(NAME test_timeline_slider COMMAND test_timeline_slider)
 endif()

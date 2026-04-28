@@ -32,6 +32,9 @@ void TimelineSlider::setVisibleRange(double startSec, double endSec) {
 }
 
 void TimelineSlider::setClipRange(double startSec, double endSec) {
+    if (dragTarget_ == DragTarget::PreHandle || dragTarget_ == DragTarget::PostHandle) {
+        return;
+    }
     clipStartSec_ = startSec;
     clipEndSec_ = endSec;
     cursorSec_ = std::clamp(cursorSec_, clipStartSec_, clipEndSec_);
