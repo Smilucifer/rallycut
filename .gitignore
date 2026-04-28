@@ -5,11 +5,14 @@ build/
 .idea/
 .vscode/
 docs/superpowers/
+docs/discarded-approaches.md
 meeting/
 ui_design_mockup.html
 ui_design_mockup_win.html
 AGENTS.md
 GEMINI.md
+__pycache__/
+*.pyc
 *.user
 *.obj
 *.pdb
