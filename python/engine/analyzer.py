@@ -11,7 +11,7 @@ from .state_machine import StreamingActivitySegmenter, segment_activity
 def detect_candidate_windows(
     video_path: str,
     min_duration: float = 3.0,
-    max_duration: float = 60.0,
+    max_duration: float = float("inf"),
     progress_callback=None,
 ) -> list[tuple[float, float]]:
     """Derive candidate clip windows from visual activity in the input video."""
@@ -40,7 +40,7 @@ def detect_candidate_windows(
 def iter_candidate_windows(
     video_path: str,
     min_duration: float = 3.0,
-    max_duration: float = 60.0,
+    max_duration: float = float("inf"),
     progress_callback=None,
     calibration_sample_count: int = 30,
     roi_sample_count: int = 45,

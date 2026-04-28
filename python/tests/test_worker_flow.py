@@ -98,3 +98,18 @@ def test_worker_emits_analysis_benchmark_with_first_clip_timing(tmp_path, monkey
     assert benchmark["payload"]["first_clip_elapsed_ms"] == 1000
     assert benchmark["payload"]["stages"][0]["stage"] == "roi"
     assert benchmark["payload"]["stages"][1]["stage"] == "scan"
+
+
+def test_worker_keeps_long_candidate_windows(tmp_path, monkeypatch):
+    video_path = tmp_path / "match.mp4"
+    video_path.write_bytes(b"fake")
+
+    monkeypatch.setattr(worker, "iter_candidate_windows", lambda path, progress_callback=None: iter([(10.0, 55.0)]))
+    monkeypatch.setattr(worker, "refine_window", lambda start, end: (start, end))
+
+    events = list(worker.run_analysis_session("s1", str(video_path)))
+    discovered = [event for event in events if event["type"] == "clip_discovered"]
+
+    assert len(discovered) == 1
+    assert discovered[0]["payload"]["raw_start_time"] == 10.0
+    assert discovered[0]["payload"]["raw_end_time"] == 55.0

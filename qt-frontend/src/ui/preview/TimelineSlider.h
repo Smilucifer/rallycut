@@ -38,6 +38,7 @@ private:
     double cursorSec_ = 0.0;
 
     DragTarget dragTarget_ = DragTarget::None;
+    bool boundaryDirty_ = false;
 
     static constexpr int padding_ = 24;
     static constexpr int trackHeight_ = 2;

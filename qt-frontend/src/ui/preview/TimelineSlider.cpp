@@ -127,19 +127,28 @@ void TimelineSlider::mousePressEvent(QMouseEvent* event) {
 
     if (std::abs(mx - prePx) <= handleHitMargin_) {
         dragTarget_ = DragTarget::PreHandle;
+        boundaryDirty_ = false;
         setCursor(Qt::SplitHCursor);
+        grabMouse();
+        event->accept();
     } else if (std::abs(mx - postPx) <= handleHitMargin_) {
         dragTarget_ = DragTarget::PostHandle;
+        boundaryDirty_ = false;
         setCursor(Qt::SplitHCursor);
+        grabMouse();
+        event->accept();
     } else if (mx >= prePx && mx <= postPx) {
         if (std::abs(mx - curPx) <= handleHitMargin_) {
             dragTarget_ = DragTarget::Cursor;
             setCursor(Qt::SizeHorCursor);
+            grabMouse();
+            event->accept();
         } else {
             const double newTime = timeFromPixel(mx);
             cursorSec_ = std::clamp(newTime, clipStartSec_, clipEndSec_);
             emit seekRequested(cursorSec_);
             update();
+            event->accept();
         }
     }
 }
@@ -167,7 +176,7 @@ void TimelineSlider::mouseMoveEvent(QMouseEvent* event) {
         if (newStart != clipStartSec_) {
             clipStartSec_ = newStart;
             if (cursorSec_ < clipStartSec_) cursorSec_ = clipStartSec_;
-            emit clipBoundaryChanged(clipStartSec_, clipEndSec_);
+            boundaryDirty_ = true;
             update();
         }
     } else if (dragTarget_ == DragTarget::PostHandle) {
@@ -177,7 +186,7 @@ void TimelineSlider::mouseMoveEvent(QMouseEvent* event) {
         if (newEnd != clipEndSec_) {
             clipEndSec_ = newEnd;
             if (cursorSec_ > clipEndSec_) cursorSec_ = clipEndSec_;
-            emit clipBoundaryChanged(clipStartSec_, clipEndSec_);
+            boundaryDirty_ = true;
             update();
         }
     } else if (dragTarget_ == DragTarget::Cursor) {
@@ -191,6 +200,18 @@ void TimelineSlider::mouseMoveEvent(QMouseEvent* event) {
     }
 }
 
-void TimelineSlider::mouseReleaseEvent(QMouseEvent*) {
+void TimelineSlider::mouseReleaseEvent(QMouseEvent* event) {
+    const bool commitBoundary =
+        boundaryDirty_ &&
+        (dragTarget_ == DragTarget::PreHandle || dragTarget_ == DragTarget::PostHandle);
+    if (dragTarget_ != DragTarget::None) {
+        releaseMouse();
+    }
     dragTarget_ = DragTarget::None;
+    boundaryDirty_ = false;
+    setCursor(Qt::ArrowCursor);
+    if (commitBoundary) {
+        emit clipBoundaryChanged(clipStartSec_, clipEndSec_);
+        event->accept();
+    }
 }

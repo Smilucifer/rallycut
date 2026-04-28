@@ -213,7 +213,7 @@ void AppController::syncDisplayedClipsFromPending() {
     session_.selectedClipId = pendingSession_.selectedClipId;
     session_.exportState = pendingSession_.exportState;
 
-    const std::size_t nextCount = std::min(displayedClipCount_ + static_cast<std::size_t>(2), pendingSession_.clips.size());
+    const std::size_t nextCount = pendingSession_.clips.size();
     session_.clips.assign(pendingSession_.clips.begin(), pendingSession_.clips.begin() + static_cast<std::ptrdiff_t>(nextCount));
     displayedClipCount_ = nextCount;
 
@@ -267,7 +267,7 @@ void AppController::scheduleMaybeStartNextQueuedAnalysis() {
 
 void AppController::scheduleDeferredSessionRefresh() {
     if (sessionRefreshTimer_ && !sessionRefreshTimer_->isActive()) {
-        sessionRefreshTimer_->start(5000);
+        sessionRefreshTimer_->start(100);
     }
 }
 

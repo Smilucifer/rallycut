@@ -21,7 +21,7 @@ from .protocol import (
 from .refine import refine_window
 
 MIN_CLIP_DURATION = 1.0
-MAX_CLIP_DURATION = 30.0
+MAX_CLIP_DURATION = float("inf")
 
 
 def run_analysis_session(session_id: str, video_path: str) -> Iterator[dict]:
