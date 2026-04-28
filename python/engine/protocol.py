@@ -74,6 +74,25 @@ def analysis_completed_event(session_id: str, clip_count: int) -> dict:
     }
 
 
+def analysis_benchmark_event(
+    session_id: str,
+    elapsed_ms: int,
+    first_clip_elapsed_ms: int | None,
+    clip_count: int,
+    stages: list[dict],
+) -> dict:
+    return {
+        "type": "analysis_benchmark",
+        "session_id": session_id,
+        "payload": {
+            "elapsed_ms": elapsed_ms,
+            "first_clip_elapsed_ms": first_clip_elapsed_ms,
+            "clip_count": clip_count,
+            "stages": stages,
+        },
+    }
+
+
 def analysis_failed_event(session_id: str, error: str) -> dict:
     return {
         "type": "analysis_failed",

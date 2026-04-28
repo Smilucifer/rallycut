@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <string>
 
+#include "badminton/ipc/messages.h"
 #include "badminton/json_serializer.h"
 
 using namespace badminton;
@@ -84,11 +85,22 @@ static void test_enum_snake_case() {
     j = AnalysisStatus::Stopped;    assert(j == "stopped");
 }
 
+static void test_parse_analysis_benchmark_event() {
+    const auto event = ipc::parseEventLine(
+        R"({"type":"analysis_benchmark","session_id":"s1","payload":{"elapsed_ms":1200,"first_clip_elapsed_ms":450,"clip_count":1,"stages":[]}})"
+    );
+
+    assert(event.eventType == "analysis_benchmark");
+    assert(event.sessionId == "s1");
+    assert(event.payload["first_clip_elapsed_ms"] == 450);
+}
+
 int main() {
     std::puts("=== libbadminton JSON contract tests ===");
     test_serialize_session_data_full();
     test_round_trip_session_data();
     test_enum_snake_case();
+    test_parse_analysis_benchmark_event();
     std::puts("All tests passed.");
     return 0;
 }

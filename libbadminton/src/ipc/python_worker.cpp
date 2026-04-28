@@ -3,6 +3,7 @@
 #include <stdexcept>
 
 #include <QProcessEnvironment>
+#include <QDebug>
 
 #include <nlohmann/json.hpp>
 
@@ -19,6 +20,7 @@ EventEnvelope parseEventLine(const std::string& line) {
         event.eventType != "clip_discovered" &&
         event.eventType != "clip_refined" &&
         event.eventType != "analysis_completed" &&
+        event.eventType != "analysis_benchmark" &&
         event.eventType != "analysis_failed") {
         throw std::runtime_error("Unknown event type: " + event.eventType);
     }
@@ -243,6 +245,21 @@ void PythonWorkerRunner::applyEvent(SessionData& session, const ipc::EventEnvelo
     if (event.eventType == "analysis_completed") {
         session.analysisStatus = AnalysisStatus::Completed;
         session.progress = std::nullopt;
+        return;
+    }
+
+    if (event.eventType == "analysis_benchmark") {
+        const auto payload = event.payload;
+        qInfo().noquote()
+            << "[badminton] analysis benchmark"
+            << "session=" << QString::fromStdString(event.sessionId)
+            << "elapsed_ms=" << payload.value("elapsed_ms", 0)
+            << "first_clip_elapsed_ms=" << (
+                payload.contains("first_clip_elapsed_ms") && !payload["first_clip_elapsed_ms"].is_null()
+                    ? QString::number(payload["first_clip_elapsed_ms"].get<int>())
+                    : QString::fromUtf8("n/a")
+            )
+            << "clip_count=" << payload.value("clip_count", 0);
         return;
     }
 

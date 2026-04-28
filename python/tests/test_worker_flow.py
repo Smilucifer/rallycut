@@ -15,6 +15,7 @@ def test_worker_still_emits_clip_lifecycle(tmp_path, monkeypatch):
         "clip_discovered",
         "clip_refined",
         "analysis_progress",
+        "analysis_benchmark",
         "analysis_completed",
     ]
     assert events[1]["payload"]["raw_start_time"] == 10.0
@@ -72,3 +73,28 @@ def test_worker_emits_first_clip_before_detection_finishes(tmp_path, monkeypatch
     assert first_clip_index < later_scan_index
     assert first_clip_index < completed_index
     assert events[completed_index]["payload"]["clip_count"] == 2
+
+
+def test_worker_emits_analysis_benchmark_with_first_clip_timing(tmp_path, monkeypatch):
+    video_path = tmp_path / "match.mp4"
+    video_path.write_bytes(b"fake")
+    ticks = iter([100.0, 100.2, 101.0, 101.3, 102.0])
+
+    def fake_iter(_path, progress_callback=None):
+        assert progress_callback is not None
+        progress_callback("roi", "ROI", 1, 2, 10.0)
+        yield (10.0, 18.0)
+        progress_callback("scan", "Scanning", 2, 2, 90.0)
+
+    monkeypatch.setattr(worker, "iter_candidate_windows", fake_iter)
+    monkeypatch.setattr(worker, "refine_window", lambda start, end: (start - 0.3, end + 0.5))
+    monkeypatch.setattr(worker.time, "perf_counter", lambda: next(ticks))
+
+    events = list(worker.run_analysis_session("s1", str(video_path)))
+    benchmark = next(event for event in events if event["type"] == "analysis_benchmark")
+
+    assert benchmark["payload"]["clip_count"] == 1
+    assert benchmark["payload"]["elapsed_ms"] == 2000
+    assert benchmark["payload"]["first_clip_elapsed_ms"] == 1000
+    assert benchmark["payload"]["stages"][0]["stage"] == "roi"
+    assert benchmark["payload"]["stages"][1]["stage"] == "scan"
