@@ -2,30 +2,35 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .activity import adaptive_thresholds, compute_activity_samples
+from .roi import build_soft_roi
+from .state_machine import segment_activity
 
-def detect_candidate_windows(video_path: str) -> list[tuple[float, float]]:
-    """Derive candidate clip windows from the input video.
 
-    Phase 1 keeps this minimal but real: the function reads the actual file
-    metadata, derives a deterministic stride based on file size, and emits
-    candidate windows. It will be replaced by audio/visual analysis in a
-    later phase without changing the worker contract.
-    """
+def detect_candidate_windows(
+    video_path: str,
+    min_duration: float = 3.0,
+    max_duration: float = 60.0,
+) -> list[tuple[float, float]]:
+    """Derive candidate clip windows from visual activity in the input video."""
     path = Path(video_path)
-    file_size = path.stat().st_size
-    if file_size <= 0:
+    if not path.exists() or path.stat().st_size <= 0:
         return []
 
-    estimated_duration = max(30.0, float(file_size) / 1_000_000.0)
-    window_seconds = 8.0
-    stride_seconds = 12.0
+    roi_mask = build_soft_roi(str(path))
+    activity_samples = compute_activity_samples(str(path), roi_mask)
+    if not activity_samples:
+        return []
 
-    windows: list[tuple[float, float]] = []
-    cursor = 5.0
-    while cursor + window_seconds <= estimated_duration and len(windows) < 32:
-        windows.append((round(cursor, 2), round(cursor + window_seconds, 2)))
-        cursor += stride_seconds
-    return windows
+    scores = [score for _time, score in activity_samples]
+    enter_threshold, exit_threshold = adaptive_thresholds(scores)
+    return segment_activity(
+        activity_samples,
+        enter_threshold=enter_threshold,
+        exit_threshold=exit_threshold,
+        min_duration=min_duration,
+        max_duration=max_duration,
+    )
 
 
 def filter_candidate_windows(
