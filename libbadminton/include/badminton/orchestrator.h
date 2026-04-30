@@ -41,14 +41,13 @@ public:
     void stop();
     bool isRunning() const;
     std::optional<std::string> lastError() const;
+    static void applyEvent(SessionData& session, const ipc::EventEnvelope& event);
 
 private:
     void runLoop(StartConfig config,
                  std::shared_ptr<std::mutex> sessionMutex,
                  std::shared_ptr<SessionData> session,
                  UpdateCallback onUpdate);
-
-    static void applyEvent(SessionData& session, const ipc::EventEnvelope& event);
 
     std::atomic<bool> running_ = false;
     std::atomic<bool> stopRequested_ = false;

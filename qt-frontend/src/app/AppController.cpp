@@ -49,15 +49,24 @@ AppController::AppController(QObject* parent)
                 session_.videoLibrary = snapshot.videoLibrary;
                 session_.analysisStatus = snapshot.analysisStatus;
                 session_.progress = snapshot.progress;
+                session_.analysisTelemetry = snapshot.analysisTelemetry;
+                session_.analysisSummary = snapshot.analysisSummary;
                 session_.errorMessage = snapshot.errorMessage;
+                session_.videoPath = snapshot.videoPath;
+                session_.videoName = snapshot.videoName;
+                session_.sessionId = snapshot.sessionId;
+                session_.selectedClipId = snapshot.selectedClipId;
+                session_.exportState = snapshot.exportState;
+                session_.clips = snapshot.clips;
+                displayedClipCount_ = session_.clips.size();
                 emit videoLibraryChanged();
-                if (snapshot.clips.size() > displayedClipCount_) {
-                    scheduleDeferredSessionRefresh();
-                }
+                emit sessionChanged();
             } else {
                 session_.videoLibrary = snapshot.videoLibrary;
                 session_.analysisStatus = snapshot.analysisStatus;
                 session_.progress = snapshot.progress;
+                session_.analysisTelemetry = snapshot.analysisTelemetry;
+                session_.analysisSummary = snapshot.analysisSummary;
                 session_.errorMessage = snapshot.errorMessage;
                 session_.videoPath = snapshot.videoPath;
                 session_.videoName = snapshot.videoName;
@@ -82,9 +91,18 @@ AppController::AppController(QObject* parent)
 }
 
 AppController::~AppController() {
+    if (analysisKickTimer_) {
+        analysisKickTimer_->stop();
+    }
+    if (sessionRefreshTimer_) {
+        sessionRefreshTimer_->stop();
+    }
     if (subscriptionHandle_ != 0) {
         badminton::unsubscribeSnapshot(subscriptionHandle_);
+        subscriptionHandle_ = 0;
     }
+    badminton::stopAnalysis();
+    badminton::shutdown();
 }
 
 const badminton::SessionData& AppController::session() const {
@@ -206,6 +224,8 @@ void AppController::syncDisplayedClipsFromPending() {
     session_.videoLibrary = pendingSession_.videoLibrary;
     session_.analysisStatus = pendingSession_.analysisStatus;
     session_.progress = pendingSession_.progress;
+    session_.analysisTelemetry = pendingSession_.analysisTelemetry;
+    session_.analysisSummary = pendingSession_.analysisSummary;
     session_.errorMessage = pendingSession_.errorMessage;
     session_.videoPath = pendingSession_.videoPath;
     session_.videoName = pendingSession_.videoName;
@@ -213,9 +233,8 @@ void AppController::syncDisplayedClipsFromPending() {
     session_.selectedClipId = pendingSession_.selectedClipId;
     session_.exportState = pendingSession_.exportState;
 
-    const std::size_t nextCount = pendingSession_.clips.size();
-    session_.clips.assign(pendingSession_.clips.begin(), pendingSession_.clips.begin() + static_cast<std::ptrdiff_t>(nextCount));
-    displayedClipCount_ = nextCount;
+    session_.clips = pendingSession_.clips;
+    displayedClipCount_ = session_.clips.size();
 
     if (selectedClipId_.has_value()) {
         bool found = false;

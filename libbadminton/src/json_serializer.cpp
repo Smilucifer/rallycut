@@ -25,6 +25,81 @@ void from_json(const nlohmann::json& j, AnalysisProgress& p) {
     else p.percent = std::nullopt;
 }
 
+// ── AnalysisStageTelemetry ──
+void to_json(nlohmann::json& j, const AnalysisStageTelemetry& t) {
+    j = nlohmann::json::object();
+    j["stageKey"] = t.stageKey;
+    j["label"] = t.label;
+    j["startedElapsedMs"] = t.startedElapsedMs;
+    j["lastUpdatedElapsedMs"] = t.lastUpdatedElapsedMs;
+    j["durationMs"] = t.durationMs;
+    j["eventCount"] = t.eventCount;
+    if (t.percentStart.has_value()) j["percentStart"] = *t.percentStart;
+    else j["percentStart"] = nullptr;
+    if (t.percentEnd.has_value()) j["percentEnd"] = *t.percentEnd;
+    else j["percentEnd"] = nullptr;
+}
+void from_json(const nlohmann::json& j, AnalysisStageTelemetry& t) {
+    t.stageKey = j.value("stageKey", "");
+    t.label = j.value("label", "");
+    if (j.contains("startedElapsedMs")) j.at("startedElapsedMs").get_to(t.startedElapsedMs);
+    if (j.contains("lastUpdatedElapsedMs")) j.at("lastUpdatedElapsedMs").get_to(t.lastUpdatedElapsedMs);
+    if (j.contains("durationMs")) j.at("durationMs").get_to(t.durationMs);
+    if (j.contains("eventCount")) j.at("eventCount").get_to(t.eventCount);
+    if (j.contains("percentStart") && !j["percentStart"].is_null()) t.percentStart = j["percentStart"].get<float>();
+    else t.percentStart = std::nullopt;
+    if (j.contains("percentEnd") && !j["percentEnd"].is_null()) t.percentEnd = j["percentEnd"].get<float>();
+    else t.percentEnd = std::nullopt;
+}
+
+// ── AnalysisRuntimeTelemetry ──
+void to_json(nlohmann::json& j, const AnalysisRuntimeTelemetry& t) {
+    j = nlohmann::json::object();
+    j["elapsedMs"] = t.elapsedMs;
+    if (t.estimatedRemainingMs.has_value()) j["estimatedRemainingMs"] = *t.estimatedRemainingMs;
+    else j["estimatedRemainingMs"] = nullptr;
+    if (t.firstClipElapsedMs.has_value()) j["firstClipElapsedMs"] = *t.firstClipElapsedMs;
+    else j["firstClipElapsedMs"] = nullptr;
+    j["discoveredClipCount"] = t.discoveredClipCount;
+    j["currentStageKey"] = t.currentStageKey;
+    j["currentStageLabel"] = t.currentStageLabel;
+    j["currentStageMessage"] = t.currentStageMessage;
+    if (t.overallPercent.has_value()) j["overallPercent"] = *t.overallPercent;
+    else j["overallPercent"] = nullptr;
+    j["stages"] = t.stages;
+}
+void from_json(const nlohmann::json& j, AnalysisRuntimeTelemetry& t) {
+    if (j.contains("elapsedMs")) j.at("elapsedMs").get_to(t.elapsedMs);
+    if (j.contains("estimatedRemainingMs") && !j["estimatedRemainingMs"].is_null()) t.estimatedRemainingMs = j["estimatedRemainingMs"].get<int64_t>();
+    else t.estimatedRemainingMs = std::nullopt;
+    if (j.contains("firstClipElapsedMs") && !j["firstClipElapsedMs"].is_null()) t.firstClipElapsedMs = j["firstClipElapsedMs"].get<int64_t>();
+    else t.firstClipElapsedMs = std::nullopt;
+    if (j.contains("discoveredClipCount")) j.at("discoveredClipCount").get_to(t.discoveredClipCount);
+    t.currentStageKey = j.value("currentStageKey", "");
+    t.currentStageLabel = j.value("currentStageLabel", "");
+    t.currentStageMessage = j.value("currentStageMessage", "");
+    if (j.contains("overallPercent") && !j["overallPercent"].is_null()) t.overallPercent = j["overallPercent"].get<float>();
+    else t.overallPercent = std::nullopt;
+    if (j.contains("stages")) j.at("stages").get_to(t.stages);
+}
+
+// ── AnalysisSummaryTelemetry ──
+void to_json(nlohmann::json& j, const AnalysisSummaryTelemetry& t) {
+    j = nlohmann::json::object();
+    j["totalElapsedMs"] = t.totalElapsedMs;
+    if (t.firstClipElapsedMs.has_value()) j["firstClipElapsedMs"] = *t.firstClipElapsedMs;
+    else j["firstClipElapsedMs"] = nullptr;
+    j["finalClipCount"] = t.finalClipCount;
+    j["stages"] = t.stages;
+}
+void from_json(const nlohmann::json& j, AnalysisSummaryTelemetry& t) {
+    if (j.contains("totalElapsedMs")) j.at("totalElapsedMs").get_to(t.totalElapsedMs);
+    if (j.contains("firstClipElapsedMs") && !j["firstClipElapsedMs"].is_null()) t.firstClipElapsedMs = j["firstClipElapsedMs"].get<int64_t>();
+    else t.firstClipElapsedMs = std::nullopt;
+    if (j.contains("finalClipCount")) j.at("finalClipCount").get_to(t.finalClipCount);
+    if (j.contains("stages")) j.at("stages").get_to(t.stages);
+}
+
 // ── ClipSnapshot ──
 void to_json(nlohmann::json& j, const ClipSnapshot& c) {
     j = nlohmann::json::object();
@@ -120,6 +195,10 @@ void to_json(nlohmann::json& j, const SessionData& s) {
     j["analysisStatus"] = s.analysisStatus;
     if (s.progress.has_value()) j["progress"] = *s.progress;
     else j["progress"] = nullptr;
+    if (s.analysisTelemetry.has_value()) j["analysisTelemetry"] = *s.analysisTelemetry;
+    else j["analysisTelemetry"] = nullptr;
+    if (s.analysisSummary.has_value()) j["analysisSummary"] = *s.analysisSummary;
+    else j["analysisSummary"] = nullptr;
     j["clips"] = s.clips;
     if (s.selectedClipId.has_value()) j["selectedClipId"] = *s.selectedClipId;
     else j["selectedClipId"] = nullptr;
@@ -139,6 +218,10 @@ void from_json(const nlohmann::json& j, SessionData& s) {
     j.at("analysisStatus").get_to(s.analysisStatus);
     if (j.contains("progress") && !j["progress"].is_null()) s.progress = j["progress"].get<AnalysisProgress>();
     else s.progress = std::nullopt;
+    if (j.contains("analysisTelemetry") && !j["analysisTelemetry"].is_null()) s.analysisTelemetry = j["analysisTelemetry"].get<AnalysisRuntimeTelemetry>();
+    else s.analysisTelemetry = std::nullopt;
+    if (j.contains("analysisSummary") && !j["analysisSummary"].is_null()) s.analysisSummary = j["analysisSummary"].get<AnalysisSummaryTelemetry>();
+    else s.analysisSummary = std::nullopt;
     if (j.contains("clips")) j.at("clips").get_to(s.clips);
     if (j.contains("selectedClipId") && !j["selectedClipId"].is_null()) s.selectedClipId = j["selectedClipId"].get<std::string>();
     else s.selectedClipId = std::nullopt;

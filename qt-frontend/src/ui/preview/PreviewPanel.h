@@ -17,14 +17,15 @@ class PreviewPanel final : public QFrame {
 
 public:
     explicit PreviewPanel(QWidget* parent = nullptr);
+    ~PreviewPanel() override;
     void bindSession(const badminton::SessionData& session, const badminton::ClipSnapshot* selectedClip);
+    void stopPlayback();
 
 signals:
     void clipBoundaryAdjusted(double newStartSec, double newEndSec);
 
 private:
     QLabel* modeLabel_ = nullptr;
-    QLabel* metaLabel_ = nullptr;
     QLabel* statLabel_ = nullptr;
     QLabel* aspectLabel_ = nullptr;
     QLabel* emptyTitleLabel_ = nullptr;

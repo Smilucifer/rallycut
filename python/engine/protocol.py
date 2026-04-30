@@ -8,6 +8,11 @@ def progress_event(
     current: int | None,
     total: int | None,
     percent: float | None,
+    *,
+    elapsed_ms: int | None = None,
+    estimated_remaining_ms: int | None = None,
+    discovered_clip_count: int | None = None,
+    first_clip_elapsed_ms: int | None = None,
 ) -> dict:
     return {
         "type": "analysis_progress",
@@ -18,6 +23,10 @@ def progress_event(
             "current": current,
             "total": total,
             "percent": percent,
+            "elapsed_ms": elapsed_ms,
+            "estimated_remaining_ms": estimated_remaining_ms,
+            "discovered_clip_count": discovered_clip_count,
+            "first_clip_elapsed_ms": first_clip_elapsed_ms,
         },
     }
 

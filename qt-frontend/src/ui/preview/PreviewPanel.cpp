@@ -49,6 +49,20 @@ QString formatMillis(qint64 millis) {
         .arg(centiseconds, 2, 10, QLatin1Char('0'));
 }
 
+QString formatDurationShortOptional(std::optional<int64_t> millis) {
+    if (!millis.has_value()) {
+        return QString::fromUtf8("--");
+    }
+    const qint64 totalSeconds = *millis / 1000;
+    return QString::fromUtf8("%1:%2")
+        .arg(totalSeconds / 60, 2, 10, QLatin1Char('0'))
+        .arg(totalSeconds % 60, 2, 10, QLatin1Char('0'));
+}
+
+QString formatDurationShortValue(int64_t millis) {
+    return formatDurationShortOptional(std::optional<int64_t>{millis});
+}
+
 QString analysisStatusText(badminton::AnalysisStatus status) {
     switch (status) {
     case badminton::AnalysisStatus::Ready:
@@ -132,9 +146,7 @@ PreviewPanel::PreviewPanel(QWidget* parent)
     leftMetaLayout->setContentsMargins(0, 0, 0, 0);
     leftMetaLayout->setSpacing(1);
     modeLabel_ = makeLabel(leftMeta, QString::fromUtf8("原视频"), "monitorMode");
-    metaLabel_ = makeLabel(leftMeta, QString::fromUtf8("未选择视频 · 导入视频后即可开始识别"), "monitorMeta");
     leftMetaLayout->addWidget(modeLabel_);
-    leftMetaLayout->addWidget(metaLabel_);
 
     auto* rightMeta = new QWidget(overlay);
     auto* rightMetaLayout = new QVBoxLayout(rightMeta);
@@ -264,6 +276,21 @@ PreviewPanel::PreviewPanel(QWidget* parent)
     layout->addWidget(controlShell, 0);
 }
 
+PreviewPanel::~PreviewPanel() {
+    stopPlayback();
+}
+
+void PreviewPanel::stopPlayback() {
+    if (player_) {
+        player_->stop();
+        player_->setSource(QUrl());
+    }
+    if (audioOutput_) {
+        audioOutput_->setMuted(true);
+        audioOutput_->setVolume(0.0f);
+    }
+}
+
 void PreviewPanel::bindSession(const badminton::SessionData& session, const badminton::ClipSnapshot* selectedClip) {
     hasVideo_ = session.videoName.has_value() && session.videoPath.has_value();
     clipMode_ = selectedClip != nullptr;
@@ -275,14 +302,6 @@ void PreviewPanel::bindSession(const badminton::SessionData& session, const badm
         << " clipId=" << clipId_ << " timelineVis=" << clipMode_);
 
     modeLabel_->setText(clipMode_ ? QString::fromUtf8("片段预览") : (hasVideo_ ? QString::fromUtf8("原视频") : QString::fromUtf8("空闲")));
-    metaLabel_->setText(clipMode_
-        ? QString::fromUtf8("片段 %1 · %2 → %3")
-            .arg(selectedClip->sequenceIndex + 1)
-            .arg(selectedClip->effectiveStartTime, 0, 'f', 2)
-            .arg(selectedClip->effectiveEndTime, 0, 'f', 2)
-        : (hasVideo_
-            ? QString::fromStdString(*session.videoName)
-            : QString::fromUtf8("未选择视频 · 导入视频后即可开始识别")));
     statLabel_->setText(QString::fromUtf8("Monitor"));
     aspectLabel_->setText(QString::fromUtf8("16:9 · %1").arg(analysisStatusText(session.analysisStatus)));
     emptyTitleLabel_->setText(hasVideo_ ? QString::fromUtf8("视频已加载") : QString::fromUtf8("等待导入原视频"));
@@ -295,12 +314,13 @@ void PreviewPanel::bindSession(const badminton::SessionData& session, const badm
     }
 
     timelineSlider_->setVisible(clipMode_);
+    const bool clipChanged = visibleWindowClipId_ != clipId_;
     if (clipMode_) {
         const double durationSec = player_->duration() / 1000.0;
         const double totalSec = durationSec > 0.0 ? durationSec : (clipEndMs_ / 1000.0 + 60.0);
         const double clipStartSec = clipStartMs_ / 1000.0;
         const double clipEndSec = clipEndMs_ / 1000.0;
-        if (visibleWindowClipId_ != clipId_) {
+        if (clipChanged) {
             visibleWindowClipId_ = clipId_;
             visibleWindowStartSec_ = qMax(0.0, clipStartSec - 5.0);
             visibleWindowEndSec_ = qMin(totalSec, clipEndSec + 5.0);
@@ -330,16 +350,12 @@ void PreviewPanel::bindSession(const badminton::SessionData& session, const badm
             player_->setSource(url);
         } else if (clipMode_) {
             pendingPreviewPositionMs_ = -1;
-            if (player_->position() < clipStartMs_ || player_->position() > clipEndMs_) {
-                BAD_LOG("preview", "clipMode reposition to=" << targetPosition);
-                player_->setPosition(targetPosition);
-            }
         }
         audioOutput_->setMuted(false);
         audioOutput_->setVolume(1.0f);
         monitorStack_->setCurrentWidget(videoWidget_);
         if (clipMode_ && player_->playbackState() != QMediaPlayer::PlayingState) {
-            if (player_->position() < clipStartMs_ || player_->position() > clipEndMs_) {
+            if (clipChanged && (player_->position() < clipStartMs_ || player_->position() > clipEndMs_)) {
                 player_->setPosition(clipStartMs_);
             }
         }

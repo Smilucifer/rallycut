@@ -6,6 +6,7 @@
 #include "preview/PreviewPanel.h"
 #include "video/VideoLibraryPanel.h"
 
+#include <QCloseEvent>
 #include <QEvent>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -502,6 +503,13 @@ void MainWindow::updateWindowStateButtons() {
     }
 }
 
+void MainWindow::closeEvent(QCloseEvent* event) {
+    if (previewPanel_) {
+        previewPanel_->stopPlayback();
+    }
+    QMainWindow::closeEvent(event);
+}
+
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (titleBar_ && (watched == titleBar_ || titleBar_->isAncestorOf(qobject_cast<QWidget*>(watched)))) {
         auto* mouseEvent = dynamic_cast<QMouseEvent*>(event);
@@ -606,6 +614,7 @@ MainWindow::MainWindow(QWidget* parent)
         const auto* clip = controller_->selectedClip();
         if (clip) {
             controller_->adjustClipBoundary(QString::fromStdString(clip->clipId), startSec, endSec);
+            syncFromController();
         }
     });
     connect(clipListPanel_, &ClipListPanel::clipExportCheckChanged, controller_, &AppController::setClipExportChecked);

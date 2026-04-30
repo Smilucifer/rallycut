@@ -29,6 +29,15 @@ NLOHMANN_JSON_SERIALIZE_ENUM(ExportStatus, {
 void to_json(nlohmann::json& j, const AnalysisProgress& p);
 void from_json(const nlohmann::json& j, AnalysisProgress& p);
 
+void to_json(nlohmann::json& j, const AnalysisStageTelemetry& t);
+void from_json(const nlohmann::json& j, AnalysisStageTelemetry& t);
+
+void to_json(nlohmann::json& j, const AnalysisRuntimeTelemetry& t);
+void from_json(const nlohmann::json& j, AnalysisRuntimeTelemetry& t);
+
+void to_json(nlohmann::json& j, const AnalysisSummaryTelemetry& t);
+void from_json(const nlohmann::json& j, AnalysisSummaryTelemetry& t);
+
 void to_json(nlohmann::json& j, const ClipSnapshot& c);
 void from_json(const nlohmann::json& j, ClipSnapshot& c);
 

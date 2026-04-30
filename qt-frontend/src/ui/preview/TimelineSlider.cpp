@@ -128,14 +128,10 @@ void TimelineSlider::mousePressEvent(QMouseEvent* event) {
     const int postPx = pixelFromTime(clipEndSec_);
     const int curPx = pixelFromTime(cursorSec_);
 
-    if (std::abs(mx - prePx) <= handleHitMargin_) {
-        dragTarget_ = DragTarget::PreHandle;
-        boundaryDirty_ = false;
-        setCursor(Qt::SplitHCursor);
-        grabMouse();
-        event->accept();
-    } else if (std::abs(mx - postPx) <= handleHitMargin_) {
-        dragTarget_ = DragTarget::PostHandle;
+    const int distPre = std::abs(mx - prePx);
+    const int distPost = std::abs(mx - postPx);
+    if (distPre <= handleHitMargin_ || distPost <= handleHitMargin_) {
+        dragTarget_ = distPre <= distPost ? DragTarget::PreHandle : DragTarget::PostHandle;
         boundaryDirty_ = false;
         setCursor(Qt::SplitHCursor);
         grabMouse();
