@@ -34,6 +34,10 @@ It helps users import one or more source videos, automatically analyze candidate
   只有用户主动点击切片时才进入片段预览模式
 - In clip mode, the timeline uses a locked local window around the original clip bounds for easier adjustment  
   切片模式下，时间轴锁定在原始片段边界附近的局部窗口内，方便微调
+- Adjust clip boundaries during analysis and see the updated bounds immediately  
+  可在分析进行中直接微调切片边界，并立即看到最新边界结果
+- Keep detailed analysis progress in the bottom action bar with elapsed time, percent, ETA, and stage text  
+  在底部状态栏集中显示分析遥测，包括已用时间、百分比、ETA 与阶段文案
 
 ### Clip management | 切片管理
 - Progressive clip reveal in the sidebar instead of instant bulk refresh  
@@ -73,12 +77,12 @@ RallyCut currently uses a 4-layer design:
 RallyCut 当前采用四层架构：
 
 1. **Python Analysis Engine** (`python/engine/`)  
-   Detects candidate windows and emits analysis events.  
-   负责检测候选片段并输出分析事件。
+   Detects candidate windows and emits analysis events and telemetry snapshots.  
+   负责检测候选片段，并输出分析事件与遥测快照。
 
 2. **libbadminton** (`libbadminton/`)  
-   C++ shared library for domain models, session state, worker orchestration, and export flow.  
-   C++ 共享库，负责领域模型、会话状态、worker 调度和导出流程。
+   C++ shared library for domain models, session state, worker orchestration, telemetry mapping, and export flow.  
+   C++ 共享库，负责领域模型、会话状态、worker 调度、遥测映射和导出流程。
 
 3. **Qt Frontend** (`qt-frontend/`)  
    Qt Widgets desktop UI built around preview, review, and export workflows.  
@@ -152,7 +156,7 @@ This project is in active development.
 The core review workflow is already usable, while packaging, persistence, and release distribution are still being improved.
 
 项目当前处于活跃开发阶段。  
-核心审片流程已经可用，但打包、持久化和正式发布流程仍在完善中。
+核心审片流程已经可用，当前已具备分析遥测展示、运行中边界微调与稳定关闭能力，但打包、持久化和正式发布流程仍在完善中。
 
 ---
 
